@@ -46,15 +46,15 @@ describe('Booking Component', () => {
 
   // ========== TEST RENDERING ==========
   
-  it('menampilkan judul Booking Servis Online', async () => {
+  it('menampilkan judul Booking Servis', async () => {
     render(<Booking />)
-    const title = await screen.findByText(/booking servis online/i)
+    const title = await screen.findByRole('heading', { name: /booking\s+servis/i })
     expect(title).toBeInTheDocument()
   })
 
   it('menampilkan deskripsi booking', () => {
     render(<Booking />)
-    expect(screen.getByText(/daftar sekarang, admin kami akan segera memproses jadwal anda/i)).toBeInTheDocument()
+    expect(screen.getByText(/pilih jadwal kedatangan anda/i)).toBeInTheDocument()
   })
 
   it('menampilkan semua field form input', () => {
@@ -95,7 +95,7 @@ describe('Booking Component', () => {
     })
   })
 
-  it('menampilkan fallback options jika services kosong', async () => {
+  it('memberi tahu saat daftar layanan kosong', async () => {
     global.fetch = vi.fn(() =>
       Promise.resolve({
         ok: true,
@@ -104,12 +104,11 @@ describe('Booking Component', () => {
     )
 
     render(<Booking />)
-    
+
     const select = screen.getByRole('combobox')
-    
+
     await waitFor(() => {
-      expect(select).toContainHTML('Servis Ringan')
-      expect(select).toContainHTML('Servis Berat')
+      expect(select).toContainHTML('Belum ada layanan tersedia')
     })
   })
 
