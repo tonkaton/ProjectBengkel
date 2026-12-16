@@ -10,7 +10,10 @@ exports.register = async (req, res) => {
   try {
     const { name, email, password } = req.body;
     if (!password) return res.status(400).json({ message: 'Password required' });
-    
+    if (String(password).length < 8) {
+      return res.status(400).json({ message: 'Password minimal 8 karakter' });
+    }
+
     const hash = await bcrypt.hash(password, 10);
     const user = await User.create({ name, email, password: hash });
     await LoyaltyPoint.create({ UserId: user.id, points: 0 });
@@ -31,12 +34,18 @@ exports.register = async (req, res) => {
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
+
+    // Email tidak terdaftar dan password salah harus menghasilkan jawaban yang
+    // sama persis. Kalau dibedakan (404 vs 401), siapa pun bisa menyusun daftar
+    // email yang terdaftar hanya dengan mencoba satu per satu.
+    const GAGAL = 'Email atau password salah';
+
     const user = await User.findOne({ where: { email } });
-    if (!user) return res.status(404).json({ message: 'User tidak ada' });
-    
+    if (!user) return res.status(401).json({ message: GAGAL });
+
     const ok = await bcrypt.compare(password, user.password);
-    if (!ok) return res.status(401).json({ message: 'Password salah' });
-    
+    if (!ok) return res.status(401).json({ message: GAGAL });
+
     const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '7d' });
     const { password: _pw, ...safeUser } = user.toJSON();
     res.json({ token, user: safeUser });
