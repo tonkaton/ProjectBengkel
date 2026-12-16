@@ -25,9 +25,16 @@ const Transaction = sequelize.define(
       allowNull: true,
     },
     // 👇 KOLOM BARU: Nomor Antrian (Format: YYYYMMDD-XXX)
+    // unique: penjaga terakhir supaya dua transaksi tidak pernah memegang
+    // nomor antrian yang sama. MySQL mengizinkan NULL berkali-kali, jadi
+    // transaksi lama yang belum bernomor tetap aman.
+    // Sequelize sync dimatikan di server.js, jadi index ini harus dibuat
+    // manual sekali di database:
+    //   ALTER TABLE transactions ADD UNIQUE INDEX uniq_queue_number (queue_number);
     queue_number: {
       type: DataTypes.STRING,
       allowNull: true, // Boleh kosong (untuk data lama atau draft)
+      unique: true,
     },
     // 👇 Link ke Proposal (Fitur yang sudah ada)
     ProposalId: {
