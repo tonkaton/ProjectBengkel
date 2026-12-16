@@ -21,6 +21,10 @@ export default function Booking() {
   const [bookingResult, setBookingResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [servicesList, setServicesList] = useState([]);
+  // Dibedakan dari daftar kosong: tanpa ini, daftar layanan yang memang kosong
+  // tampil sebagai "Loading..." selamanya dan pengunjung mengira halamannya
+  // menggantung.
+  const [loadingServices, setLoadingServices] = useState(true);
 
   useEffect(() => {
     const fetchServices = async () => {
@@ -30,6 +34,8 @@ export default function Booking() {
         if (res.ok && data.data) setServicesList(data.data);
       } catch (err) {
         console.error('Gagal ambil layanan:', err);
+      } finally {
+        setLoadingServices(false);
       }
     };
     fetchServices();
@@ -96,7 +102,7 @@ export default function Booking() {
 
               <div className="mx-auto mb-8 mt-6 max-w-sm rounded-3xl bg-base p-6 shadow-soft-in">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">
-                  Kode booking / ID antrian
+                  Kode booking
                 </p>
                 <div className="font-mono text-4xl font-bold tracking-wider text-accent">
                   {bookingResult.booking_queue || `#${bookingResult.id}`}
@@ -105,6 +111,9 @@ export default function Booking() {
                   <span>Tanggal: {bookingResult.booking_date}</span>
                   <span>Jam: {form.time}</span>
                 </div>
+                <p className="mt-3 text-xs text-muted">
+                  Nomor antrian Anda diberikan saat admin memproses booking ini.
+                </p>
               </div>
 
               <button
@@ -139,7 +148,9 @@ export default function Booking() {
                         </option>
                       ))
                     ) : (
-                      <option>Loading...</option>
+                      <option disabled>
+                        {loadingServices ? 'Memuat layanan...' : 'Belum ada layanan tersedia'}
+                      </option>
                     )}
                   </select>
                   <ChevronDown className="pointer-events-none absolute right-3 top-3.5 h-5 w-5 text-muted" />

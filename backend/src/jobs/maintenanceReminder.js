@@ -44,10 +44,16 @@ cron.schedule('0 * * * *', async () => {
         const targetDate = new Date(m.next_service);
         targetDate.setHours(0, 0, 0, 0);
         const diff = Math.ceil((targetDate - today) / (1000 * 60 * 60 * 24));
-        const targets = [7, 3, 1];
         const map = { 7: 'reminder_h7', 3: 'reminder_h3', 1: 'reminder_h1' };
 
-        if (targets.includes(diff) && !m[map[diff]]) {
+        // Sebelumnya pengingat hanya terkirim kalau selisihnya PERSIS 7, 3,
+        // atau 1 hari. Kalau server mati sepanjang hari itu, pengingatnya
+        // hilang selamanya karena hari berikutnya selisihnya sudah lewat.
+        // Sekarang semua ambang yang sudah terlampaui dan belum terkirim
+        // dianggap jatuh tempo.
+        const jatuhTempo = [7, 3, 1].filter((h) => diff <= h && !m[map[h]]);
+
+        if (jatuhTempo.length) {
           await webpush.sendNotification(
             m.owner.pushSubscription.subscription, // 👈 lowercase!
             JSON.stringify({
@@ -56,9 +62,11 @@ cron.schedule('0 * * * *', async () => {
               url: '/schedule'
             })
           );
-          m[map[diff]] = true;
+          // Satu notifikasi saja, lalu tandai semuanya termasuk ambang yang
+          // terlewat, supaya tidak menumpuk jadi beberapa kiriman sekaligus.
+          jatuhTempo.forEach((h) => { m[map[h]] = true; });
           await m.save();
-          console.log(`[Push] Notifikasi H-${diff} terkirim ke: ${m.owner.name}`);
+          console.log(`[Push] Notifikasi H-${diff} terkirim ke: ${m.owner.name} (menutup H-${jatuhTempo.join(', H-')})`);
         }
       } catch (err) {
         console.error(`Gagal memproses ID ${m.id}:`, err.message);

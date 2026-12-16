@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Wrench, Zap, LayoutDashboard, LogOut } from 'lucide-react';
 import { useScroll, useMobileMenu, useAuth } from '../hooks';
@@ -10,55 +10,68 @@ import { ThemeToggle } from './ui/ThemeToggle';
 import { Login } from './forms';
 
 /**
- * Rubber grip end-cap — bikin navbar kebaca seperti stang motor.
+ * Lampu sorot di atas tab aktif — efek "tubelight".
+ * Berpindah antar tab lewat layoutId bersama milik framer-motion.
  */
-function Grip({ className = '' }) {
+function Tubelight() {
   return (
-    <div
+    <motion.span
+      layoutId="navlamp"
       aria-hidden="true"
-      className={cn(
-        'relative hidden h-11 w-11 shrink-0 items-center justify-center gap-[3px] rounded-full sm:flex',
-        'bg-gradient-to-b from-slate-500 to-slate-800',
-        'shadow-[inset_0_2px_4px_rgba(255,255,255,0.25),inset_0_-3px_6px_rgba(0,0,0,0.35)]',
-        className
-      )}
+      initial={false}
+      transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+      className="absolute inset-0 -z-10 rounded-full bg-accent/10"
     >
-      {[0, 1, 2, 3].map((i) => (
-        <span key={i} className="block h-5 w-[2px] rounded-full bg-white/20" />
-      ))}
-    </div>
+      <span className="absolute -top-[9px] left-1/2 h-1 w-8 -translate-x-1/2 rounded-t-full bg-accent">
+        <span className="absolute -left-2 -top-2 block h-6 w-12 rounded-full bg-accent/25 blur-md" />
+        <span className="absolute -top-1 block h-6 w-8 rounded-full bg-accent/20 blur-md" />
+        <span className="absolute left-2 top-0 block h-4 w-4 rounded-full bg-accent/25 blur-sm" />
+      </span>
+    </motion.span>
   );
 }
 
 /**
- * Tuas rem — detail dekoratif di bawah grip (lg ke atas).
+ * Tentukan tautan mana yang sedang dilihat berdasarkan posisi gulir,
+ * supaya lampu ikut berpindah saat halaman digulir, bukan hanya saat diklik.
  */
-function BrakeLever({ side = 'left' }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="54"
-      height="20"
-      viewBox="0 0 54 20"
-      className={cn(
-        'pointer-events-none absolute -bottom-3 hidden md:block',
-        side === 'left' ? 'left-2 -scale-x-100' : 'right-2'
-      )}
-    >
-      <path d="M50 4 C 32 6, 16 10, 5 17" stroke="#94a3b8" strokeWidth="4" fill="none" strokeLinecap="round" />
-      <circle cx="50" cy="4" r="3" fill="#64748b" />
-    </svg>
-  );
+function useActiveSection(links) {
+  const [active, setActive] = useState(links[0]?.href);
+
+  useEffect(() => {
+    const ids = links.map((l) => l.href.replace('#', ''));
+
+    const hitung = () => {
+      const batas = window.scrollY + window.innerHeight * 0.3;
+      let terpilih = ids[0];
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.offsetTop <= batas) terpilih = id;
+      }
+      setActive('#' + terpilih);
+    };
+
+    hitung();
+    window.addEventListener('scroll', hitung, { passive: true });
+    window.addEventListener('resize', hitung);
+    return () => {
+      window.removeEventListener('scroll', hitung);
+      window.removeEventListener('resize', hitung);
+    };
+  }, [links]);
+
+  return [active, setActive];
 }
 
 /**
- * Main navigation bar — handlebar pill (Soft UI)
+ * Main navigation bar — pil mengambang dengan penanda tubelight (Soft UI)
  */
 export default function Navbar() {
   const scrolled = useScroll(40);
   const mobileMenu = useMobileMenu();
   const { user, token, isLoggedIn, loading, login, logout } = useAuth();
   const [loginOpen, setLoginOpen] = useState(false);
+  const [active, setActive] = useActiveSection(NAV_LINKS);
 
   const displayName = user?.name || user?.email || 'Pengguna';
   const initial = displayName.charAt(0).toUpperCase();
@@ -84,16 +97,11 @@ export default function Navbar() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
           className={cn(
-            'relative flex h-16 items-center gap-2 rounded-full border border-line bg-panel/95 px-2 backdrop-blur transition-shadow duration-500',
+            'relative flex h-16 items-center gap-2 rounded-full border border-line bg-panel/90 px-2.5 backdrop-blur-lg transition-shadow duration-500',
             scrolled ? 'shadow-soft-lg' : 'shadow-soft'
           )}
         >
-          <BrakeLever side="left" />
-          <BrakeLever side="right" />
-
-          <Grip />
-
-          {/* Brand — clamp + nama */}
+          {/* Brand */}
           <a href="#hero" className="group flex shrink-0 items-center gap-2.5 pl-1 pr-2">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-base text-accent shadow-soft-in transition-transform duration-500 group-hover:rotate-[60deg]">
               <Wrench size={18} strokeWidth={2.4} />
@@ -104,17 +112,26 @@ export default function Navbar() {
             </span>
           </a>
 
-          {/* Links di tengah bar */}
-          <nav className="mx-auto hidden items-center gap-0.5 md:flex">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="rounded-full px-3.5 py-2 text-sm font-medium text-ink2 transition hover:bg-base hover:text-ink hover:shadow-soft-in-sm"
-              >
-                {link.label}
-              </a>
-            ))}
+          {/* Links di tengah bar — dengan penanda tubelight */}
+          <nav className="mx-auto hidden items-center gap-1 md:flex">
+            {NAV_LINKS.map((link) => {
+              const isActive = active === link.href;
+              return (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setActive(link.href)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'relative rounded-full px-4 py-2 text-sm font-semibold transition-colors',
+                    isActive ? 'text-accent' : 'text-ink2 hover:text-ink'
+                  )}
+                >
+                  {link.label}
+                  {isActive && <Tubelight />}
+                </a>
+              );
+            })}
           </nav>
 
           {/* Theme toggle + CTA / Session */}
@@ -163,7 +180,7 @@ export default function Navbar() {
               whileHover={{ scale: 1.04 }}
               whileTap={{ scale: 0.96 }}
               className={cn(
-                'hidden h-11 items-center gap-1.5 rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(224,70,59,0.35)] transition-colors hover:bg-accentDark md:inline-flex',
+                'hidden h-11 items-center gap-1.5 rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(224,70,59,0.3)] transition-colors hover:bg-accentDark md:inline-flex',
                 loading && 'pointer-events-none opacity-60'
               )}
             >
@@ -171,8 +188,6 @@ export default function Navbar() {
               Login
             </motion.button>
           )}
-
-          <Grip />
 
           {/* Mobile */}
           <div className="ml-auto flex items-center gap-2 md:hidden">

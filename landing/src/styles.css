@@ -3,35 +3,35 @@
 @tailwind utilities;
 
 :root {
-  --c-base: #e6eaef;
-  --c-panel: #edf1f6;
-  --c-card: #f4f6fa;
-  --c-ink: #2d3748;
-  --c-ink2: #52607a;
-  --c-muted: #8a94a6;
-  --c-line: rgba(255, 255, 255, 0.7);
-  --c-hair: rgba(0, 0, 0, 0.06);
-  --c-accent: #e0463b;
-  --c-accent-dark: #c23a30;
+  --c-base: #cbd2dc;
+  --c-panel: #d4dae4;
+  --c-card: #dce2ec;
+  --c-ink: #262f3d;
+  --c-ink2: #48556d;
+  --c-muted: #767f92;
+  --c-line: rgba(255, 255, 255, 0.42);
+  --c-hair: rgba(0, 0, 0, 0.09);
+  --c-accent: #b5342b;
+  --c-accent-dark: #9c2922;
   --c-ok: #3ba776;
   --c-warn: #e0a23b;
   --c-footer: #232a33;
-  --c-tint-warm: #f1ebe4;
-  --c-tint-blue: #e4eaf2;
-  --c-tint-mint: #e5f0ea;
-  --c-tint-lav: #eceaf5;
-  --c-tint-cream: #f2ede4;
+  --c-tint-warm: #d9d3ca;
+  --c-tint-blue: #ced6e2;
+  --c-tint-mint: #cfdcd4;
+  --c-tint-lav: #d5d3e3;
+  --c-tint-cream: #dbd5ca;
 
-  --sh-soft-sm: -3px -3px 8px rgba(255, 255, 255, 0.75), 3px 3px 8px rgba(163, 177, 198, 0.4);
-  --sh-soft: -6px -6px 14px rgba(255, 255, 255, 0.8), 6px 6px 16px rgba(163, 177, 198, 0.45);
-  --sh-soft-lg: -10px -10px 24px rgba(255, 255, 255, 0.85), 10px 10px 28px rgba(163, 177, 198, 0.5);
-  --sh-soft-in: inset -4px -4px 10px rgba(255, 255, 255, 0.7), inset 4px 4px 10px rgba(163, 177, 198, 0.45);
-  --sh-soft-in-sm: inset -2px -2px 5px rgba(255, 255, 255, 0.65), inset 2px 2px 5px rgba(163, 177, 198, 0.4);
+  --sh-soft-sm: -3px -3px 8px rgba(255, 255, 255, 0.45), 3px 3px 8px rgba(148, 161, 182, 0.45);
+  --sh-soft: -6px -6px 14px rgba(255, 255, 255, 0.48), 6px 6px 16px rgba(148, 161, 182, 0.5);
+  --sh-soft-lg: -10px -10px 24px rgba(255, 255, 255, 0.5), 10px 10px 28px rgba(148, 161, 182, 0.55);
+  --sh-soft-in: inset -4px -4px 10px rgba(255, 255, 255, 0.4), inset 4px 4px 10px rgba(148, 161, 182, 0.5);
+  --sh-soft-in-sm: inset -2px -2px 5px rgba(255, 255, 255, 0.36), inset 2px 2px 5px rgba(148, 161, 182, 0.45);
 
   --page-grad:
-    radial-gradient(1100px 540px at 78% -8%, #f0f3f8 0%, rgba(240, 243, 248, 0) 60%),
-    radial-gradient(900px 500px at 0% 100%, #eef1f6 0%, rgba(238, 241, 246, 0) 55%),
-    linear-gradient(180deg, #e9edf2 0%, #e2e6ed 100%);
+    radial-gradient(1100px 540px at 78% -8%, #d9e0ea 0%, rgba(217, 224, 234, 0) 60%),
+    radial-gradient(900px 500px at 0% 100%, #d3dae5 0%, rgba(211, 218, 229, 0) 55%),
+    linear-gradient(180deg, #ced5e0 0%, #c4ccd8 100%);
 }
 
 .dark {

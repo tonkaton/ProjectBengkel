@@ -1,33 +1,53 @@
 const Proposal = require('../models/Proposal');
 const ProposalItem = require('../models/ProposalItem');
 const Transaction = require('../models/Transaction');
-const Service = require('../models/Service');
 const User = require('../models/User');
 const Vehicle = require('../models/Vehicle');
 const sequelize = require('../config/database');
 const { Op } = require('sequelize');
+const generateQueueNumber = require('../utils/queueGenerator');
 
 // 1. CREATE (Admin bikin penawaran)
 exports.create = async (req, res) => {
+  const { UserId, VehicleId, title, admin_note, items } = req.body;
+
+  // Validasi dikerjakan SEBELUM transaction dibuka. Dulu transaction sudah
+  // terbuka lebih dulu lalu permintaan yang tidak lengkap langsung return
+  // tanpa rollback, sehingga koneksinya tidak pernah dikembalikan ke pool.
+  // Pool-nya cuma lima, jadi lima permintaan cacat sudah cukup membuat
+  // seluruh backend menggantung.
+  if (!UserId || !VehicleId || !Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ message: 'Data tidak lengkap (User, Kendaraan, dan Item wajib ada)' });
+  }
+
+  // Tiap item wajib punya uraian, harga, dan jumlah yang masuk akal. Tanpa
+  // pemeriksaan ini, item tanpa uraian lolos ke database lalu ditolak di sana
+  // dan admin cuma melihat "Gagal membuat proposal" tanpa tahu sebabnya.
+  for (const [i, item] of items.entries()) {
+    if (!item || !String(item.description || '').trim()) {
+      return res.status(400).json({ message: `Uraian item ke-${i + 1} wajib diisi` });
+    }
+    const harga = Number(item.price), jumlah = Number(item.qty);
+    if (!Number.isFinite(harga) || harga < 0) {
+      return res.status(400).json({ message: `Harga item ke-${i + 1} tidak valid` });
+    }
+    if (!Number.isInteger(jumlah) || jumlah < 1) {
+      return res.status(400).json({ message: `Jumlah item ke-${i + 1} tidak valid` });
+    }
+  }
+
   const t = await sequelize.transaction(); // Wajib pake transaction biar data header & item masuk bareng
   try {
-    const { UserId, VehicleId, title, admin_note, items } = req.body;
-
-    // Validasi basic
-    if (!UserId || !VehicleId || !items || items.length === 0) {
-      return res.status(400).json({ message: 'Data tidak lengkap (User, Kendaraan, dan Item wajib ada)' });
-    }
-
     // 1. Hitung Grand Total dari item yang dikirim
     let grand_total = 0;
     const itemsPayload = items.map(item => {
-      const subtotal = item.price * item.qty;
+      const subtotal = Number(item.price) * Number(item.qty);
       grand_total += subtotal;
       return {
-        description: item.description,
-        type: item.type, // 'Part' atau 'Service'
-        price: item.price,
-        qty: item.qty,
+        description: String(item.description).trim(),
+        type: item.type === 'Service' ? 'Service' : 'Part',
+        price: Number(item.price),
+        qty: Number(item.qty),
         subtotal: subtotal
       };
     });
@@ -130,7 +150,11 @@ exports.acceptProposal = async (req, res) => {
   const t = await sequelize.transaction();
   try {
     const { id } = req.params;
-    const proposal = await Proposal.findByPk(id);
+    // Dibaca DI DALAM transaction dan dikunci. Sebelumnya dibaca di luar tanpa
+    // lock, sehingga dua permintaan terima yang datang bersamaan sama-sama
+    // melihat status "Sent" dan sama-sama membuat transaksi: pelanggan dapat
+    // dua tagihan untuk satu project custom.
+    const proposal = await Proposal.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
 
     // Validasi
     if (!proposal) {
@@ -148,32 +172,30 @@ exports.acceptProposal = async (req, res) => {
       return res.status(400).json({ message: 'Proposal sudah diproses atau kedaluwarsa' });
     }
 
-    // --- LOGIC PANCINGAN DIMULAI ---
-    
-    // 1. Cari Service Pancingan (Misal namanya "Custom Project" atau ID 99)
-    // Note: Pastikan Admin udah bikin service ini di menu Layanan
-    let dummyService = await Service.findOne({ 
-      where: { 
-        [Op.or]: [{ name: 'Custom Project' }, { name: 'Modifikasi' }] 
-      } 
-    });
-
-    // Fallback: Kalo admin lupa bikin service pancingan, pake service apa aja yg pertama (Bahaya dikit, tp biar ga error)
-    if (!dummyService) {
-      dummyService = await Service.findOne(); 
-    }
-    
-    if (!dummyService) {
-      await t.rollback();
-      return res.status(500).json({ message: 'Sistem Error: Belum ada data Service di database' });
-    }
+    // Project custom tidak dikaitkan ke layanan mana pun.
+    //
+    // Versi lama mencari layanan bernama "Custom Project" atau "Modifikasi",
+    // dan kalau tidak ketemu memakai layanan apa saja yang pertama ditemukan
+    // di database. Akibatnya transaksi bore up bisa tercatat sebagai "Ganti
+    // Oli" dan laporan transaksi jadi menyesatkan.
+    //
+    // ServiceId memang boleh kosong, penukaran reward sudah memakainya
+    // seperti itu, dan tampilan transaksi sudah jatuh ke catatan transaksi
+    // kalau layanannya kosong. Jadi layanan pancingan itu tidak pernah
+    // dibutuhkan: isian ProposalId dan catatan sudah cukup menjelaskan.
 
     // 2. Create Transaksi
     // Kita "Override" harga service dummy (yg biasanya 0) jadi harga Grand Total Proposal
+    // Transaksi dari proposal juga perlu nomor antrian. Sebelumnya dibiarkan
+    // kosong, padahal semua jalur transaksi lain selalu memberinya, sehingga
+    // project custom tidak pernah muncul di urutan antrian bengkel.
+    const queueNumber = await generateQueueNumber(new Date(), { transaction: t });
+
     await Transaction.create({
       UserId: req.user.id,
-      ServiceId: dummyService.id, // Pake ID Service Pancingan
+      ServiceId: null,            // project custom berdiri sendiri, bukan layanan katalog
       ProposalId: proposal.id,    // LINK PENTING: Relasi ke proposal
+      queue_number: queueNumber,
       amount: proposal.grand_total, // <-- INI HARGA ASLINYA
       status: 'Menunggu', // Masuk antrian bengkel
       note: `Project Custom: ${proposal.title}`,
